@@ -209,13 +209,13 @@ function compute(){
   });
   H.forEach(h => h.mv = h.price * h.shares);
   const mvTot = H.reduce((a,h)=>a+h.mv,0);
-  const i25=iY(2025), i23=iY(2023), i21=iY(2021);
+  const i25=iY(2025), i22=iY(2022), i20=iY(2020);
   H.forEach(h => {
     h.w = h.mv / mvTot;
     h.wy = h.w * h.yld;
     h.ttm = h.ttmOverride != null ? h.ttmOverride : (h.lastQ - h.priorQ) / h.priorQ;
-    h.g3 = h.div[i23] > 0 ? Math.pow(h.div[i25]/h.div[i23], 1/3) - 1 : null;
-    h.g5 = h.div[i21] > 0 ? Math.pow(h.div[i25]/h.div[i21], 1/5) - 1 : null;
+    h.g3 = h.div[i22] > 0 ? Math.pow(h.div[i25]/h.div[i22], 1/3) - 1 : null;
+    h.g5 = h.div[i20] > 0 ? Math.pow(h.div[i25]/h.div[i20], 1/5) - 1 : null;
     h.exp = h.div[i25] * (1 + (h.g3 || 0));
   });
   const wsum = k => r2(H.reduce((a,h)=>a + h.w*h[k], 0));
@@ -232,8 +232,8 @@ function compute(){
   const mode = Object.keys(state.edits).length ? "calc" : state.totalMode;
   const showTot = mode==="workbook" ? DATA.shown.histTotal.slice() : histTot;
   const showPct = mode==="workbook" ? [null].concat(DATA.shown.histPct) : histPct;
-  const expTot = mode==="workbook" ? DATA.shown.expTot : expTotCalc;
-  const expPct = mode==="workbook" ? DATA.shown.expPct : (expTotCalc / histTot[i25] - 1) * 100;
+  const expTot = expTotCalc;
+  const expPct = (expTotCalc / showTot[i25] - 1) * 100;
   return { H, T, histTot:showTot, histPct:showPct, histTotCalc:histTot, mode, qtrsPct, expTot, expPct, expTotCalc };
 }
 
@@ -325,8 +325,8 @@ function histCells(m){
       : `=(Latest qtr − Same qtr last year) / Same qtr last year   = (${money(h.lastQ,h.lastQ<1?3:2)} − ${money(h.priorQ,h.priorQ<1?3:2)}) / ${money(h.priorQ,h.priorQ<1?3:2)}`;
     const box = (first?" box-t":"");
     put("BD"+r,{t:pct(h.ttm,2),v:h.ttm,cls:"r ft box-l"+box,f:ttmF,src:h.ttmOverride!=null?"Workbook value. The quarterly inputs from Dividend Downloader.xlsm are not in the photo.":"Quarterly dividends from public dividend records match the workbook value."});
-    put("BE"+r,{t:pct(r2(h.g3),1),v:h.g3,cls:"r ft"+box,f:`=(AY${r}/AU${r})^(1/3)-1`});
-    put("BF"+r,{t:pct(r2(h.g5),1),v:h.g5,cls:"r ft"+box,f:`=(AY${r}/AQ${r})^(1/5)-1`});
+    put("BE"+r,{t:pct(r2(h.g3),1),v:h.g3,cls:"r ft"+box,f:`=(AY${r}/AS${r})^(1/3)-1`});
+    put("BF"+r,{t:pct(r2(h.g5),1),v:h.g5,cls:"r ft"+box,f:`=(AY${r}/AO${r})^(1/5)-1`});
     put("BG"+r,{t:money(h.exp,2),v:h.exp,cls:"r fg box-l",f:`=AY${r}*(1+BE${r})`});
     if (last){ ["BD","BE","BF","BG"].forEach(k=>C[k+r].cls+=" box-b"); }
   });
@@ -341,11 +341,9 @@ function histCells(m){
                        : {t:num(m.histPct[j],1),v:m.histPct[j],cls:"b u c fg",f:`=(${k}${tr}/${pk}${tr}-1)*100`}); }
   });
   put("BC"+tr,{t:pct(m.qtrsPct,2),v:m.qtrsPct,cls:"c",f:`=SUM(BC5:BC${tr-1})/(4*COUNT(BC5:BC${tr-1}))`});
-  put("BG"+tr, wb ? {t:money(m.expTot,2),v:m.expTot,cls:"b u r",fv:money(m.expTot,2),src:`Workbook value, read from a partly hidden cell (".94"). Weights × expected dividends gives ${money(m.expTotCalc,2)}. Please confirm.`}
-                  : {t:money(m.expTot,2),v:m.expTot,cls:"b u r",f:`=SUMPRODUCT($D$5:$D$${tr-1},BG5:BG${tr-1})`});
+  put("BG"+tr, {t:money(m.expTot,2),v:m.expTot,cls:"b u r",f:`=SUMPRODUCT($D$5:$D$${tr-1},BG5:BG${tr-1})`});
   put("BC"+(tr+2),{t:"",cls:"fg"});
-  put("BG"+(tr+2), wb ? {t:num(m.expPct,1),v:m.expPct,cls:"b u c fg",fv:num(m.expPct,1),src:`Workbook value, read from a partly hidden cell ("1…"). It equals (BG${tr}/AY${tr}-1)*100. Please confirm.`}
-                      : {t:num(m.expPct,1),v:m.expPct,cls:"b u c fg",f:`=(BG${tr}/AY${tr}-1)*100`});
+  put("BG"+(tr+2), {t:num(m.expPct,1),v:m.expPct,cls:"b u c fg",f:`=(BG${tr}/AY${tr}-1)*100`});
   put("C"+(tr+2),{t:"% Change:",cls:"b l"});
   return { cols:HIST_COLS, rows:29, rowH:{}, cells:C };
 }
@@ -452,13 +450,13 @@ function renderSources(){
   const totRows = YEARS.map((y,i)=>`<td class="n${Math.abs(ht[i]-sh[i])>=0.005?" diff":""}">${money(ht[i],2)}</td>`).join("");
   const shRow = sh.map(v=>`<td class="n">${money(v,2)}</td>`).join("");
   const abbv = m.H.find(h=>h.t==="ABBV"), d = abbv.div;
-  const abbv2 = Math.pow(d[iY(2025)]/d[iY(2023)],1/2)-1;
+  const abbvWb = Math.pow(d[iY(2025)]/d[iY(2023)],1/3)-1;
   const roeEx = m.H.filter(h=>h.t!=="ABBV").reduce((a,h)=>a+h.roe,0)/(m.H.length-1);
   const mfc = m.H.find(h=>h.t==="MFC"), mo = m.H.find(h=>h.t==="MO");
   const moPay = mo.pub.secEps ? (mo.pub.lastQ+mo.pub.priorQ*3)/mo.pub.secEps : null;
   const html = `<div class="doc-page">
   <h2>Sources and checks</h2>
-  <p>The Final Portfolio and Historical Data tabs show your workbook values as of November 05, 2026. The app calculates market value, weights, weighted yield, dividend growth rates, expected dividends and all totals with the workbook formulas.</p>
+  <p>The Final Portfolio and Historical Data tabs show your workbook values as of November 05, 2026. The app calculates market value, weights, weighted yield, dividend growth rates, expected dividends and all totals with the workbook formulas, except the 3-yr and 5-yr DGR formulas, which are corrected (see Checks to review).</p>
   <p>To change a price or a share count, double-click the cell on the Final Portfolio tab, type the new value, and press Enter. All totals and both tabs recalculate. Use “Reset to 11/05/2026 values” to remove your changes.</p>
   <h3>Public-source cross-check</h3>
   <p>Data from SEC EDGAR filings (XBRL company facts, 8-K and 10-Q text) and public dividend records, retrieved November 6 and 9, 2026. <span class="key"></span>Shaded cells differ from the workbook.</p>
@@ -476,16 +474,17 @@ function renderSources(){
   ${Object.keys(state.edits).length?`<p style="color:var(--muted)">You changed a price or a share count, so the app uses weights × dividends. Reset your changes to use the workbook values.</p>`:""}
   <h3>Checks to review</h3>
   <ul>
-    <li><b>3-yr and 5-yr DGR formulas.</b> The 3-yr DGR uses 2023 to 2025 (two years of growth) with a 1/3 exponent. The 5-yr DGR uses 2021 to 2025 (four years) with a 1/5 exponent. This makes the growth rates look lower. Example: ABBV shows ${pct(abbv.g3,1)}, but the two-year rate from $5.92 to $6.56 is ${pct(abbv2,1)}. The app keeps the workbook formulas.</li>
+    <li><b>3-yr and 5-yr DGR formulas (corrected December 2026).</b> The app now uses 2022 to 2025 for the 3-yr DGR and 2020 to 2025 for the 5-yr DGR. Your workbook uses 2023 and 2021 with the same exponents (1/3 and 1/5), which is one year of growth too few and gives rates that are too low. Example: the ABBV 3-yr DGR is ${pct(abbv.g3,1)}; the workbook shows ${pct(abbvWb,1)}. Change the workbook formulas also, or the two will not agree.</li>
+    <li><b>CI 5-yr DGR.</b> CI paid $0.04 in 2020 and $4.00 in 2021, so its correct 5-yr DGR is ${pct(m.H.find(h=>h.t==="CI").g5,1)}. This one value lifts the simple average to ${pct(m.T.g5,1)}. Without CI, the average is ${pct(m.H.filter(h=>h.t!=="CI"&&h.g5!=null).reduce((a,h)=>a+h.g5,0)/m.H.filter(h=>h.t!=="CI"&&h.g5!=null).length,1)}.</li>
     <li><b>Historical total row.</b> In the workbook, the total row does not equal weights × dividends from the same tab. The 2026 total agrees (${money(ht[iY(2026)],2)}). The 2025 total shows ${money(sh[iY(2025)],2)} in the workbook and ${money(ht[iY(2025)],2)} as weights × dividends. Only 2026 agrees, so the earlier years are probably saved values from earlier updates. The % Change row changes with it. Compare the two rows in the table at the end of this list.</li>
-    <li><b>2026 Exp Div total.</b> In the photo, an icon hides part of this total (“.94”) and part of its % change (“1…”). The app shows ${money(s.expTot,2)} and ${nf(s.expPct,1)}, which agree with the visible digits. Weights × expected dividends gives ${money(m.expTotCalc,2)}. Please confirm these two cells in your file.</li>
+    <li><b>2026 Exp Div total.</b> This total uses the 3-yr DGR, so it changes with the corrected formula. The app shows weights × expected dividends: ${money(m.expTotCalc,2)}. The workbook shows ${money(s.expTot,2)}, from the old formula.</li>
     <li><b>Dividend data date.</b> The Historical Data tab includes ex-dates to about October 6–14, 2026 (JPM on Oct 6 is in; ABBV on Oct 15 is not). Since then ABBV, EOG, LOW, OKE and EPD have gone ex-dividend, and ABBV, EOG, MPLX and XOM declared increases.</li>
     <li><b>MFC.</b> The workbook shows ${money(mfc.div[iY(2024)],2)} for 2024. Public records show four payments that total ${money(DATA.mfc2024Public,2)} (USD value of the CAD dividend). The $1.60 is probably the Canadian-dollar amount (C$0.40 × 4). The workbook TTM DGR of ${pct(mfc.ttm,2)} also differs from ${pct((mfc.pub.lastQ-mfc.pub.priorQ)/mfc.pub.priorQ,1)} in USD.</li>
     <li><b>PM 2012.</b> The workbook shows ${money(m.H.find(h=>h.t==="PM").div[iY(2012)],2)}. PM paid about $0.77 to $0.85 per quarter in 2012 (about $3.24 for the year). I did not get the 2012 public record for this item, so please confirm in FactSet.</li>
     <li><b>Payout ratio column.</b> The values do not agree with dividends ÷ EPS for several names. Example: MO shows ${nf(mo.payout,1)}%, but the last four dividends ÷ SEC diluted EPS is about ${moPay?nf(moPay*100,0):"n/a"}%. Please confirm the FactSet field.</li>
     <li><b>ROE total.</b> ABBV shows ${plain(abbv.roe,2)}% because its equity is near zero. This one value makes the simple average ${nf(m.T.roe,1)}%. Without ABBV, the average is ${nf(roeEx,1)}%.</li>
     <li><b>SEC P/E check.</b> Where SEC data includes the latest reported quarter (ABBV, CI, JPM, LOW, XOM), P/E on SEC diluted EPS agrees with the workbook to 0.1. For ${stale.join(", ")}, SEC XBRL data did not yet include the latest quarter when retrieved, so those P/E values (grey) are not comparable.</li>
-    <li><b>Hidden decimals.</b> The app has only the digits that the photos show. Totals and growth rates agree with the workbook at the displayed precision. The Excel status bar shows a sum of 400.74% for the three DGR columns; the app gives 400.72%.</li>
+    <li><b>Hidden decimals.</b> The app has only the digits that the photos show. Totals and growth rates agree with the workbook at the displayed precision.</li>
   </ul>
   <div class="tblwrap"><table class="xtable"><thead><tr><th>Total row</th>${YEARS.map(y=>`<th>${y}</th>`).join("")}</tr></thead>
   <tbody><tr><td>App (weights × dividends)</td>${totRows}</tr><tr><td>Workbook</td>${shRow}</tr></tbody></table></div>
@@ -680,7 +679,7 @@ function buildPdf(){
     "Weights (%) are market value divided by total market value. Weighted Yield is weight × yield.",
     "Totals: P/E, Yield, 1-yr DGR and Beta are weighted by portfolio weight. PEG, 3-yr DGR, 5-yr DGR, payout ratio, EGR, ROE, cash flow to dividend and quarterly revenue growth are simple averages. PEG skips #N/A values.",
     "TTM DGR compares the latest quarterly dividend with the dividend for the same quarter one year earlier.",
-    "3-yr DGR = (2025 dividends ÷ 2023 dividends)^(1/3) - 1. 5-yr DGR = (2025 dividends ÷ 2021 dividends)^(1/5) - 1. 2026 Exp Div = 2025 dividends × (1 + 3-yr DGR).",
+    "3-yr DGR = (2025 dividends ÷ 2022 dividends)^(1/3) - 1. 5-yr DGR = (2025 dividends ÷ 2020 dividends)^(1/5) - 1. 2026 Exp Div = 2025 dividends × (1 + 3-yr DGR).",
     m.mode==="calc" ? "Historical total row = sum of (weight × dividends per share) for each year. % Change compares each year with the year before. 2026 is year-to-date." : "Historical total row: portfolio-weighted dividends per share for each year, as shown in the workbook. % Change compares each year with the year before. 2026 is year-to-date.",
     "Dividend history groups dividends by ex-dividend date. The data includes ex-dates to about October 6–14, 2026.",
     "Sources: FactSet (prices, valuation and quality fields, dividend history). Public cross-check: SEC EDGAR filings and public dividend records, retrieved November 6 and 9, 2026.",
